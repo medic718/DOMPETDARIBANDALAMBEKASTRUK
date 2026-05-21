@@ -1,0 +1,352 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TrainTrucking.Ltd - Dark Simulator</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #121212;
+            color: #ffffff;
+            display: flex;
+            justify-content: center;
+            padding: 20px;
+            margin: 0;
+        }
+        .container {
+            background-color: #1a1a24;
+            border-radius: 12px;
+            padding: 30px;
+            width: 100%;
+            max-width: 800px;
+            box-shadow: 0 8px 24px rgba(0,0,0,0.5);
+        }
+        .header-top {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            margin-bottom: 10px;
+            flex-wrap: wrap;
+        }
+        .header-top h2 { margin: 0; font-size: 1.4em; font-weight: 600; }
+        .stats-container {
+            display: flex;
+            gap: 20px;
+            font-size: 0.85em;
+            color: #a0a0a0;
+        }
+        .stat-box { display: flex; flex-direction: column; }
+        .stat-value { font-size: 1.3em; font-weight: bold; color: #ffffff; margin-top: 4px; }
+        
+        .status-message {
+            font-size: 0.9em;
+            font-weight: bold;
+            margin-bottom: 25px;
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }
+        .status-profit { color: #4ade80; }
+        .status-loss { color: #f87171; }
+
+        /* Custom Horizontal Bars */
+        .bar-container {
+            background-color: #121218;
+            border-radius: 8px;
+            padding: 20px;
+            margin-bottom: 20px;
+            border: 1px solid #2a2a35;
+        }
+        .bar-row {
+            display: flex;
+            align-items: center;
+            margin-bottom: 15px;
+            gap: 15px;
+        }
+        .bar-label { width: 120px; font-size: 0.85em; color: #a0a0a0; font-weight: bold; }
+        .bar-track {
+            flex-grow: 1;
+            background-color: transparent;
+            height: 30px;
+            border-radius: 6px;
+            position: relative;
+        }
+        .bar-fill {
+            height: 100%;
+            border-radius: 6px;
+            transition: width 0.3s ease;
+        }
+        .fill-cost { background-color: #f87171; }
+        .fill-rev { background-color: #4ade80; }
+
+        /* Chart Area */
+        .chart-area {
+            background-color: #121218;
+            border-radius: 8px;
+            padding: 15px;
+            margin-bottom: 25px;
+            border: 1px solid #2a2a35;
+        }
+
+        /* Controls */
+        .controls {
+            display: flex;
+            align-items: center;
+            gap: 20px;
+            background-color: #121218;
+            padding: 15px 20px;
+            border-radius: 8px;
+            border: 1px solid #2a2a35;
+            flex-wrap: wrap;
+        }
+        .control-group {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        .control-group label { font-size: 0.9em; font-weight: bold; color: #d1d5db; }
+        input[type="range"] {
+            accent-color: #6366f1;
+            width: 150px;
+        }
+        .val-badge {
+            background-color: #2a2a35;
+            padding: 5px 12px;
+            border-radius: 20px;
+            font-size: 0.9em;
+            font-weight: bold;
+            border: 1px solid #3f3f4e;
+        }
+        input[type="number"] {
+            background-color: #2a2a35;
+            border: 1px solid #3f3f4e;
+            color: white;
+            padding: 8px 12px;
+            border-radius: 6px;
+            font-weight: bold;
+            width: 100px;
+        }
+        input[type="number"]:focus { outline: none; border-color: #6366f1; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div class="header-top">
+        <h2>Simulator Produksi & Laba TrainTrucking.Ltd</h2>
+        <div class="stats-container">
+            <div class="stat-box">
+                <span>TOTAL BIAYA</span>
+                <span class="stat-value" id="hdr-cost">Rp 0</span>
+            </div>
+            <div class="stat-box">
+                <span>PENDAPATAN</span>
+                <span class="stat-value" id="hdr-rev">Rp 0</span>
+            </div>
+            <div class="stat-box">
+                <span>LABA/RUGI</span>
+                <span class="stat-value" id="hdr-profit">Rp 0</span>
+            </div>
+        </div>
+    </div>
+
+    <div id="status-msg" class="status-message status-profit">
+        ✓ Profit Tercapai! Keuntungan Bersih: Rp 0
+    </div>
+
+    <div class="bar-container">
+        <div class="bar-row">
+            <div class="bar-label">TOTAL BIAYA</div>
+            <div class="bar-track">
+                <div id="bar-cost" class="bar-fill fill-cost" style="width: 50%;"></div>
+            </div>
+        </div>
+        <div class="bar-row" style="margin-bottom: 0;">
+            <div class="bar-label">PENDAPATAN</div>
+            <div class="bar-track">
+                <div id="bar-rev" class="bar-fill fill-rev" style="width: 80%;"></div>
+            </div>
+        </div>
+    </div>
+
+    <div class="chart-area">
+        <canvas id="bepChart" height="80"></canvas>
+    </div>
+
+    <div class="controls">
+        <div class="control-group">
+            <label>Jumlah Produksi (Unit)</label>
+            <input type="range" id="volume" min="0" max="200" value="50" oninput="updateAll()">
+            <span id="vol-badge" class="val-badge">50</span>
+        </div>
+        <div class="control-group">
+            <label>Harga Jual per Unit (Rp)</label>
+            <input type="number" id="price" value="120000" oninput="updateAll()">
+        </div>
+    </div>
+</div>
+
+<script>
+    const VAR_COST_PER_UNIT = 67000;
+    let bepChart;
+
+    function formatRp(num) {
+        return "Rp " + num.toLocaleString('id-ID');
+    }
+
+    function formatJuta(num) {
+        return "Rp" + (num / 1000000).toFixed(1) + "Jt";
+    }
+
+    function initChart() {
+        const ctx = document.getElementById('bepChart').getContext('2d');
+        Chart.defaults.color = '#a0a0a0';
+        Chart.defaults.font.family = "'Segoe UI', sans-serif";
+
+        bepChart = new Chart(ctx, {
+            type: 'line',
+            data: {
+                labels: [],
+                datasets: [
+                    {
+                        label: 'Pendapatan',
+                        borderColor: '#4ade80',
+                        backgroundColor: '#4ade80',
+                        borderWidth: 2,
+                        pointRadius: 0,
+                        data: []
+                    },
+                    {
+                        label: 'Biaya Total',
+                        borderColor: '#f87171',
+                        borderWidth: 2,
+                        borderDash: [5, 5],
+                        pointRadius: 0,
+                        data: []
+                    },
+                    {
+                        label: 'Titik Saat Ini',
+                        backgroundColor: '#60a5fa',
+                        borderColor: '#ffffff',
+                        borderWidth: 2,
+                        pointRadius: 6,
+                        pointHoverRadius: 8,
+                        showLine: false,
+                        data: []
+                    }
+                ]
+            },
+            options: {
+                responsive: true,
+                interaction: { mode: 'index', intersect: false },
+                plugins: {
+                    legend: { position: 'bottom', labels: { boxWidth: 12, usePointStyle: true } },
+                    tooltip: {
+                        backgroundColor: 'rgba(0,0,0,0.8)',
+                        callbacks: {
+                            label: function(context) {
+                                return context.dataset.label + ': ' + formatRp(context.raw);
+                            }
+                        }
+                    }
+                },
+                scales: {
+                    x: {
+                        grid: { color: '#2a2a35' },
+                        title: { display: true, text: 'Unit Produksi' }
+                    },
+                    y: {
+                        grid: { color: '#2a2a35' },
+                        ticks: {
+                            callback: function(value) { return formatJuta(value); }
+                        }
+                    }
+                }
+            }
+        });
+    }
+
+    function updateChartData(currentVol, currentPrice) {
+        let labels = [];
+        let revData = [];
+        let costData = [];
+        let currentPointData = [];
+
+        // Generate data points up to 200 units
+        for (let i = 0; i <= 200; i += 10) {
+            labels.push(i);
+            revData.push(i * currentPrice);
+            costData.push(i * VAR_COST_PER_UNIT);
+            
+            // Highlight current point
+            if (i === parseInt(currentVol) || (i > currentVol - 10 && currentPointData.length === 0 && i >= currentVol)) {
+               currentPointData[labels.indexOf(i)] = currentVol * currentPrice; // Place dot on revenue line
+            } else {
+               currentPointData.push(null);
+            }
+        }
+
+        // Exact point for current volume
+        let exactIndex = labels.indexOf(parseInt(currentVol));
+        if(exactIndex === -1) {
+            // If slider is between the 10-step increments, just add it dynamically at the end for the visual dot
+             currentPointData = revData.map((_, index) => index === Math.round(currentVol/10) ? currentVol * currentPrice : null);
+        }
+
+        bepChart.data.labels = labels;
+        bepChart.data.datasets[0].data = revData;
+        bepChart.data.datasets[1].data = costData;
+        bepChart.data.datasets[2].data = currentPointData;
+        bepChart.update();
+    }
+
+    function updateAll() {
+        let vol = document.getElementById('volume').value;
+        let price = document.getElementById('price').value;
+
+        document.getElementById('vol-badge').innerText = vol;
+
+        let totalCost = vol * VAR_COST_PER_UNIT;
+        let revenue = vol * price;
+        let profit = revenue - totalCost;
+
+        // Update Header Stats
+        document.getElementById('hdr-cost').innerText = formatRp(totalCost);
+        document.getElementById('hdr-rev').innerText = formatRp(revenue);
+        document.getElementById('hdr-profit').innerText = formatRp(profit);
+
+        // Update Status Message
+        let statusEl = document.getElementById('status-msg');
+        if (profit > 0) {
+            statusEl.innerHTML = `✓ Profit Tercapai! Keuntungan Bersih: ${formatRp(profit)}`;
+            statusEl.className = 'status-message status-profit';
+        } else if (profit < 0) {
+            statusEl.innerHTML = `⚠ Rugi! Kerugian Bersih: ${formatRp(profit)}`;
+            statusEl.className = 'status-message status-loss';
+        } else {
+            statusEl.innerHTML = `○ Titik Impas (Break-Even). Tidak laba, tidak rugi.`;
+            statusEl.className = 'status-message';
+            statusEl.style.color = '#a0a0a0';
+        }
+
+        // Update Horizontal Bars
+        let maxVal = Math.max(totalCost, revenue);
+        let costWidth = maxVal === 0 ? 0 : (totalCost / maxVal) * 100;
+        let revWidth = maxVal === 0 ? 0 : (revenue / maxVal) * 100;
+        
+        document.getElementById('bar-cost').style.width = costWidth + '%';
+        document.getElementById('bar-rev').style.width = revWidth + '%';
+
+        // Update Line Chart
+        updateChartData(vol, price);
+    }
+
+    // Initialize everything on load
+    initChart();
+    updateAll();
+</script>
+
+</body>
+</html>
